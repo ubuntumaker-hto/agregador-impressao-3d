@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Agregador de Designs 3D - NuRIA Maker</title>
+
+    <meta
+        name="description"
+        content="Organize múltiplos arquivos STL automaticamente na mesa da impressora 3D e exporte mesas prontas para o fatiador."
+    >
+
+    <link rel="stylesheet" href="style.css?v=0.4.0">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"
+    ></script>
+</head>
+
+<body>
+
+<header class="topo">
+    <div class="topo-conteudo">
+
+        <a class="marca" href="./" aria-label="Agregador de Designs 3D">
+            <span class="marca-simbolo">3D</span>
+
+            <span class="marca-texto">
+                <strong>Agregador de Designs 3D</strong>
+                <small>NuRIA Maker</small>
+            </span>
+        </a>
+
+        <div class="topo-status">
+            <span id="statusTopo">Mesa vazia</span>
+            <span class="versao">v0.4.0</span>
+        </div>
+
+    </div>
+</header>
+
+
+<main class="aplicacao">
+
+    <!-- ================================================== -->
+    <!-- CONTROLES                                          -->
+    <!-- ================================================== -->
+
+    <section class="painel painel-controles">
+
+        <div class="painel-cabecalho">
+            <p class="kicker">ENTRADA</p>
+
+            <h1>Monte a sua mesa</h1>
+
+            <p>
+                Carregue vários STL, organize automaticamente e exporte uma ou
+                mais mesas mantendo a posição relativa dos modelos.
+            </p>
+        </div>
+
+
+        <div class="grupo">
+
+            <label class="label-bloco">
+                Pasta com os modelos STL
+            </label>
+
+            <input
+                id="pastaStl"
+                type="file"
+                accept=".stl,model/stl"
+                webkitdirectory
+                directory
+                multiple
+                hidden
+            >
+
+            <div class="acoes-upload">
+
+                <button
+                    id="btnSelecionarPasta"
+                    class="botao botao-primario"
+                    type="button"
+                >
+                    Selecionar pasta
+                </button>
+
+                <button
+                    id="btnCarregarExemplo"
+                    class="botao botao-secundario"
+                    type="button"
+                >
+                    Carregar exemplo
+                </button>
+
+            </div>
+
+            <div id="arquivosInfo" class="arquivo-info">
+                Nenhuma pasta selecionada.
+            </div>
+
+            <div class="dica-pasta">
+                Coloque na pasta somente os modelos que deseja agregar.
+                Subpastas também são lidas; arquivos que não sejam STL são ignorados.
+            </div>
+
+        </div>
+
+
+        <div class="grupo">
+
+            <div class="grupo-titulo">
+                <span>Mesa de impressão</span>
+                <small>Ender 5</small>
+            </div>
+
+            <div class="grade-campos grade-campos-2">
+
+                <label class="campo">
+                    <span>Largura X</span>
+
+                    <div class="campo-unidade">
+                        <input
+                            id="mesaLargura"
+                            type="number"
+                            min="50"
+                            max="500"
+                            step="1"
+                            value="220"
+                        >
+                        <b>mm</b>
+                    </div>
+                </label>
+
+                <label class="campo">
+                    <span>Profundidade Y</span>
+
+                    <div class="campo-unidade">
+                        <input
+                            id="mesaProfundidade"
+                            type="number"
+                            min="50"
+                            max="500"
+                            step="1"
+                            value="220"
+                        >
+                        <b>mm</b>
+                    </div>
+                </label>
+
+            </div>
+
+            <label class="campo campo-altura">
+                <span>Altura máxima Z</span>
+
+                <div class="campo-unidade">
+                    <input
+                        id="mesaAltura"
+                        type="number"
+                        min="20"
+                        max="800"
+                        step="1"
+                        value="300"
+                    >
+                    <b>mm</b>
+                </div>
+            </label>
+
+            <button
+                id="btnRestaurarEnder"
+                class="botao botao-texto"
+                type="button"
+            >
+                Restaurar Ender 5 · 220 × 220 × 300 mm
+            </button>
+
+        </div>
+
+
+        <div class="grupo">
+
+            <div class="grupo-titulo">
+                <span>Organização automática</span>
+                <small>XY</small>
+            </div>
+
+            <div class="grade-campos grade-campos-2">
+
+                <label class="campo">
+                    <span>Espaço entre peças</span>
+
+                    <div class="campo-unidade">
+                        <input
+                            id="espacamento"
+                            type="number"
+                            min="0"
+                            max="30"
+                            step="0.5"
+                            value="5"
+                        >
+                        <b>mm</b>
+                    </div>
+                </label>
+
+                <label class="campo">
+                    <span>Margem segura</span>
+
+                    <div class="campo-unidade">
+                        <input
+                            id="margemBorda"
+                            type="number"
+                            min="0"
+                            max="90"
+                            step="1"
+                            value="40"
+                        >
+                        <b>mm</b>
+                    </div>
+                </label>
+
+            </div>
+
+            <div class="nota-seguranca">
+                <strong>Área recomendada</strong>
+                <span>
+                    Com a margem padrão de 40 mm, a área preferencial da Ender 5
+                    é 140 × 140 mm, centralizada na mesa. O agregador preenche
+                    primeiro esta área e somente depois usa a faixa externa.
+                </span>
+            </div>
+
+            <label class="check-card" for="permitirRotacao">
+                <input
+                    id="permitirRotacao"
+                    type="checkbox"
+                    checked
+                >
+
+                <span class="check-visual" aria-hidden="true"></span>
+
+                <span class="check-texto">
+                    <strong>Permitir rotação automática de 90°</strong>
+                    <small>
+                        O agregador pode girar peças no plano XY para melhorar
+                        o aproveitamento da mesa.
+                    </small>
+                </span>
+            </label>
+
+            <button
+                id="btnOrganizar"
+                class="botao botao-primario botao-largo"
+                type="button"
+                disabled
+            >
+                Organizar automaticamente
+            </button>
+
+        </div>
+
+
+        <div class="grupo">
+
+            <div class="grupo-titulo">
+                <span>Modelo selecionado</span>
+                <small id="selecionadoIndice">—</small>
+            </div>
+
+            <div id="semSelecao" class="sem-selecao">
+                Selecione um modelo na lista ou na prévia.
+            </div>
+
+            <div id="editorModelo" hidden>
+
+                <div class="grade-campos grade-campos-2">
+
+                    <label class="campo">
+                        <span>X</span>
+
+                        <div class="campo-unidade">
+                            <input
+                                id="modeloX"
+                                type="number"
+                                step="0.5"
+                            >
+                            <b>mm</b>
+                        </div>
+                    </label>
+
+                    <label class="campo">
+                        <span>Y</span>
+
+                        <div class="campo-unidade">
+                            <input
+                                id="modeloY"
+                                type="number"
+                                step="0.5"
+                            >
+                            <b>mm</b>
+                        </div>
+                    </label>
+
+                </div>
+
+                <label class="campo campo-rotacao">
+                    <span>Rotação Z</span>
+
+                    <select id="modeloRotacao">
+                        <option value="0">0°</option>
+                        <option value="90">90°</option>
+                        <option value="180">180°</option>
+                        <option value="270">270°</option>
+                    </select>
+                </label>
+
+                <div class="editor-acoes editor-acoes-modelo">
+
+                    <button
+                        id="btnAlternarMesa"
+                        class="botao botao-mesa"
+                        type="button"
+                    >
+                        Excluir da mesa
+                    </button>
+
+                    <button
+                        id="btnDuplicar"
+                        class="botao botao-secundario"
+                        type="button"
+                    >
+                        Duplicar
+                    </button>
+
+                    <button
+                        id="btnRemover"
+                        class="botao botao-perigo"
+                        type="button"
+                    >
+                        Remover do projeto
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- ================================================== -->
+    <!-- PREVIEW                                            -->
+    <!-- ================================================== -->
+
+    <section class="painel painel-preview">
+
+        <div class="preview-cabecalho">
+
+            <div>
+                <p class="kicker">PRÉVIA DA MESA</p>
+
+                <h2>
+                    Ender 5 ·
+                    <span id="dimensaoMesaTitulo">220 × 220 mm</span>
+                </h2>
+            </div>
+
+            <div class="navegacao-mesas">
+
+                <button
+                    id="btnMesaAnterior"
+                    class="botao botao-pequeno"
+                    type="button"
+                    disabled
+                >
+                    ←
+                </button>
+
+                <strong id="indicadorMesa">
+                    Mesa 1 / 1
+                </strong>
+
+                <button
+                    id="btnMesaProxima"
+                    class="botao botao-pequeno"
+                    type="button"
+                    disabled
+                >
+                    →
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <div
+            id="alertaMesaCheia"
+            class="alerta-mesa-cheia"
+            hidden
+            role="status"
+        >
+            <strong>Mesa de impressão muito cheia</strong>
+            <span id="alertaMesaTexto">
+                A área prioritária central já foi ultrapassada. Alguns modelos
+                precisaram ser posicionados na faixa externa da mesa.
+            </span>
+        </div>
+
+
+        <div id="viewport" class="viewport">
+
+            <div id="placeholder" class="placeholder">
+                <div class="placeholder-icone">STL</div>
+
+                <strong>Adicione alguns modelos</strong>
+
+                <span>
+                    Eles serão distribuídos automaticamente na mesa da Ender 5.
+                </span>
+            </div>
+
+        </div>
+
+
+        <div class="preview-rodape">
+
+            <span>
+                Arraste para girar · roda do mouse para zoom · clique em uma peça para selecionar
+            </span>
+
+            <span id="ocupacaoMesa">
+                0 modelos
+            </span>
+
+        </div>
+
+    </section>
+
+
+    <!-- ================================================== -->
+    <!-- LISTA / EXPORTAÇÃO                                  -->
+    <!-- ================================================== -->
+
+    <aside class="painel painel-lateral">
+
+        <div class="painel-cabecalho">
+            <p class="kicker">MODELOS</p>
+            <h2>Designs carregados</h2>
+            <p>
+                Marque quais modelos participam da mesa. Ao incluir ou excluir
+                um modelo, todas as mesas são reorganizadas automaticamente.
+            </p>
+        </div>
+
+
+        <div id="listaModelos" class="lista-modelos">
+
+            <div class="lista-vazia">
+                Nenhum STL adicionado.
+            </div>
+
+        </div>
+
+
+        <div class="exportacao">
+
+            <div class="exportacao-resumo">
+
+                <div>
+                    <span>Modelos</span>
+                    <strong id="qtdModelos">0</strong>
+                </div>
+
+                <div>
+                    <span>Mesas</span>
+                    <strong id="qtdMesas">0</strong>
+                </div>
+
+            </div>
+
+            <label class="campo">
+                <span>Nome do conjunto</span>
+
+                <input
+                    id="nomeConjunto"
+                    type="text"
+                    value="mesa_ender5"
+                    spellcheck="false"
+                >
+            </label>
+
+            <button
+                id="btnBaixarMesa"
+                class="botao botao-primario botao-largo"
+                type="button"
+                disabled
+            >
+                Baixar mesa atual
+            </button>
+
+            <button
+                id="btnBaixarTodas"
+                class="botao botao-secundario botao-largo"
+                type="button"
+                disabled
+            >
+                Baixar todas (.zip)
+            </button>
+
+            <button
+                id="btnLimpar"
+                class="botao botao-texto botao-largo"
+                type="button"
+                disabled
+            >
+                Limpar projeto
+            </button>
+
+        </div>
+
+    </aside>
+
+</main>
+
+
+<footer class="rodape">
+
+    <span>
+        NuRIA Maker · Agregador de Designs 3D
+    </span>
+
+    <span>
+        v0.4.0
+    </span>
+
+</footer>
+
+
+<script type="module" src="script.js?v=0.4.0"></script>
+
+</body>
+</html>
