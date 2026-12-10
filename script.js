@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { STLExporter } from "three/addons/exporters/STLExporter.js";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 
 const ENDER5 = {
     largura: 220,
